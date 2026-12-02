@@ -19,14 +19,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
-  ShieldAlert,
-  Target,
   TrendingUp,
 } from 'lucide-react';
 import {
   DerivedSettings,
   EvaluatedTrade,
-  TradeMode,
   VariantId,
 } from '../types/trading';
 import {
@@ -49,7 +46,6 @@ interface DashboardTabProps {
   onSwitchToLog: () => void;
 }
 
-type ModeFilter = 'All' | TradeMode;
 type DateRangeFilter = 'All Time' | '30D' | '90D' | 'This Year';
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -59,7 +55,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onSelectVariant,
   onSwitchToLog,
 }) => {
-  const [modeFilter, setModeFilter] = useState<ModeFilter>('All');
   const [dateRangeFilter, setDateRangeFilter] =
     useState<DateRangeFilter>('All Time');
   const [visibleVariants, setVisibleVariants] = useState<
@@ -72,11 +67,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     upgradeD: false,
   });
 
-  // Filtered trades by Mode and Date Range
+  // Filtered backtests by date range
   const filteredTrades = useMemo(() => {
     const now = new Date();
     return evaluatedTrades.filter((t) => {
-      if (modeFilter !== 'All' && t.mode !== modeFilter) return false;
       if (dateRangeFilter === 'All Time') return true;
 
       const [y, m, d] = t.date.split('-').map(Number);
@@ -91,7 +85,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       if (dateRangeFilter === '90D') return diffDays <= 90 && diffDays >= -365;
       return true;
     });
-  }, [evaluatedTrades, modeFilter, dateRangeFilter]);
+  }, [evaluatedTrades, dateRangeFilter]);
 
   // Stats for all 5 variants
   const allVariantStats = useMemo(() => {
@@ -197,38 +191,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return cells;
   }, [calendarMonth, filteredTrades, activeVariant]);
 
-  // Prop Firm Challenge Calculations for Active Variant
-  const propTargetDollars =
-    derived.accountSize * (derived.propTargetPct / 100);
-  const currentGainPct = (activeStats.netDollars / derived.accountSize) * 100;
-  const targetProgressPct = Math.min(
-    100,
-    Math.max(0, (currentGainPct / derived.propTargetPct) * 100)
-  );
-  const dollarsRemainingToTarget = Math.max(
-    0,
-    propTargetDollars - activeStats.netDollars
-  );
-
-  // Trailing Drawdown from Peak Equity
-  const currentTrailingDdDollars = Math.abs(
-    activeStats.endingEquity - activeStats.peakEquity
-  );
-  const maxAllowedTrailingDdDollars =
-    activeStats.peakEquity * (derived.propTrailingDdPct / 100);
-  const currentTrailingDdPct =
-    activeStats.peakEquity > 0
-      ? (currentTrailingDdDollars / activeStats.peakEquity) * 100
-      : 0;
-  const ddUsageRatio =
-    derived.propTrailingDdPct > 0
-      ? (currentTrailingDdPct / derived.propTrailingDdPct) * 100
-      : 0;
-  const remainingDdCushionDollars = Math.max(
-    0,
-    maxAllowedTrailingDdDollars - currentTrailingDdDollars
-  );
-
   const toggleChartVariant = (vid: VariantId) => {
     setVisibleVariants((prev) => ({ ...prev, [vid]: !prev[vid] }));
   };
@@ -243,7 +205,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </h2>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             Log your first NAS100 09:55 NY breakout session to unlock 5-variant
-            analytics, equity curves, and prop firm guardrails.
+            analytics, equity curves, and drawdown statistics.
           </p>
         </div>
         <button
@@ -261,32 +223,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     <div className="space-y-4 pb-24 lg:pb-10">
       {/* Top Filter Bar */}
       <div className="bg-[#111827] border border-[#334155] rounded-2xl p-3.5 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Mode Filter */}
-          <div>
-            <span className="block text-[11px] font-medium text-slate-400 mb-1">
-              Session Mode Filter
-            </span>
-            <div className="grid grid-cols-3 gap-1 p-1 bg-[#0B1120] border border-[#334155] rounded-xl">
-              {(['All', 'Backtest Replay', 'Live / Prop'] as ModeFilter[]).map(
-                (m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setModeFilter(m)}
-                    className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer truncate ${
-                      modeFilter === m
-                        ? 'bg-sky-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 gap-3">
           {/* Date Range Filter */}
           <div>
             <span className="block text-[11px] font-medium text-slate-400 mb-1">
@@ -317,7 +254,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-medium text-slate-400">
-              Active Strategy Variant (Controls KPIs, Prop Tracker &amp; Heatmap)
+              Active Strategy Variant (Controls KPIs &amp; Heatmap)
             </span>
             <span className="text-[11px] font-mono text-emerald-400">
               {VARIANT_DEFINITIONS[activeVariant].subtitle}
@@ -339,101 +276,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   }`}
                 >
                   <span className="truncate">{def.shortName}</span>
-                  {vid === 'upgradeB' && (
-                    <span className="text-[10px] font-mono text-emerald-400 shrink-0">
-                      ★
-                    </span>
-                  )}
                 </button>
               );
             })}
-          </div>
-        </div>
-      </div>
-
-      {/* Prop Firm Challenge Tracker Card */}
-      <div className="bg-[#111827] border border-[#334155] rounded-2xl p-4 space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <Target className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-slate-100">
-              Prop Firm Challenge Tracker ({VARIANT_DEFINITIONS[activeVariant].shortName})
-            </h2>
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-300">
-            Account: <span className="font-bold">${derived.accountSize.toFixed(0)}</span> · Equity:{' '}
-            <span className="font-bold text-emerald-300">
-              ${activeStats.endingEquity.toFixed(2)}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Profit Target Progress */}
-          <div className="bg-[#0B1120] border border-[#334155] rounded-xl p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-300 font-medium">
-                Profit Target (+{derived.propTargetPct}% / ${propTargetDollars.toFixed(2)})
-              </span>
-              <span
-                className={`font-mono tabular-nums font-bold ${
-                  currentGainPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {currentGainPct >= 0 ? '+' : ''}
-                {currentGainPct.toFixed(2)}%
-              </span>
-            </div>
-            <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 transition-all duration-300"
-                style={{ width: `${targetProgressPct}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono tabular-nums">
-              <span>Current P&amp;L: {formatDollars(activeStats.netDollars)}</span>
-              <span>Remaining: ${dollarsRemainingToTarget.toFixed(2)}</span>
-            </div>
-          </div>
-
-          {/* Trailing Drawdown Safety Gauge */}
-          <div className="bg-[#0B1120] border border-[#334155] rounded-xl p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-300 font-medium flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-                Trailing Drawdown Limit (-{derived.propTrailingDdPct}%)
-              </span>
-              <span
-                className={`font-mono tabular-nums font-bold ${
-                  ddUsageRatio >= 75
-                    ? 'text-rose-400'
-                    : ddUsageRatio >= 50
-                    ? 'text-amber-400'
-                    : 'text-emerald-400'
-                }`}
-              >
-                -{currentTrailingDdPct.toFixed(2)}% used
-              </span>
-            </div>
-            <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  ddUsageRatio >= 75
-                    ? 'bg-rose-500'
-                    : ddUsageRatio >= 50
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
-                }`}
-                style={{ width: `${Math.min(100, ddUsageRatio)}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono tabular-nums">
-              <span>
-                Max Hist DD: {formatR(activeStats.maxDrawdownR)} (-
-                {activeStats.maxDrawdownPct.toFixed(2)}%)
-              </span>
-              <span>Cushion: ${remainingDdCushionDollars.toFixed(2)}</span>
-            </div>
           </div>
         </div>
       </div>

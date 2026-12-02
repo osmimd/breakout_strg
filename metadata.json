@@ -1,6 +1,6 @@
 {
-  "name": "NAS100 5M Breakout Journal",
-  "description": "Mobile-first quantitative trading journal and multi-variant backtesting web application for the NAS100 5-minute 09:55 NY reference candle breakout strategy.",
+  "name": "NAS100 Manual Backtest",
+  "description": "Manually record and compare NAS100 M5 New York breakout backtests using the 09:55 reference candle. Replay price on an external chart, then log outcomes here.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

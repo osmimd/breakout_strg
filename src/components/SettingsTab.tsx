@@ -2,12 +2,10 @@ import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
-  Database,
   Download,
   FileSpreadsheet,
   RefreshCw,
   Sliders,
-  Trash2,
   Upload,
 } from 'lucide-react';
 import {
@@ -17,7 +15,7 @@ import {
   TradeEntry,
 } from '../types/trading';
 import { DEFAULT_SETTINGS } from '../utils/sampleData';
-import { generateTradesCsv } from '../utils/tradingEngine';
+import { generateTradesCsv, selectBacktestTrades } from '../utils/tradingEngine';
 
 interface SettingsTabProps {
   settings: StrategySettings;
@@ -29,7 +27,6 @@ interface SettingsTabProps {
     settings?: StrategySettings;
     trades: TradeEntry[];
   }) => void;
-  onLoadSampleTrades: () => void;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -39,7 +36,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onUpdateSettings,
   onClearSampleTrades,
   onRestoreBackup,
-  onLoadSampleTrades,
 }) => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -57,12 +53,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   const handleResetDefaults = () => {
     onUpdateSettings({ ...DEFAULT_SETTINGS });
-    setStatusMsg('Restored default NAS100 strategy and prop firm parameters.');
+    setStatusMsg('Restored default NAS100 backtest parameters.');
     setTimeout(() => setStatusMsg(null), 3000);
   };
 
   const handleExportCsv = () => {
-    const csvContent = generateTradesCsv(evaluatedTrades);
+    const backtestTrades = selectBacktestTrades(evaluatedTrades);
+    const csvContent = generateTradesCsv(backtestTrades);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -73,7 +70,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     a.click();
     URL.revokeObjectURL(url);
     setStatusMsg(
-      `Exported ${evaluatedTrades.length} trades to Excel-compatible CSV.`
+      `Exported ${backtestTrades.length} backtest trades to Excel-compatible CSV.`
     );
     setTimeout(() => setStatusMsg(null), 3000);
   };
@@ -150,60 +147,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </div>
       )}
 
-      {/* 1. Sample Data Banner & 1-Click Clear */}
-      <div className="bg-[#111827] border border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-bold text-slate-100">
-              Sample Backtest Data ({sampleCount} Sample Trades Active)
-            </h2>
-          </div>
-          <p className="text-xs text-slate-400">
-            The app comes pre-seeded with 6 real November 2026 NAS100 trades so
-            you can inspect all 5 variants immediately. Clear them anytime with
-            one tap.
-          </p>
+      {sampleCount > 0 && (
+        <div className="rounded-xl border border-slate-700 p-4 text-xs space-y-2">
+          <p>{sampleCount} legacy sample entries are excluded from backtest results. Backups retain them until removed.</p>
+          <button type="button" className="min-h-[44px] text-rose-300" onClick={onClearSampleTrades}>Remove legacy samples</button>
         </div>
+      )}
+      <p className="text-xs text-slate-400">Only your backtest entries appear in results. Full backups retain any legacy live entries and samples.</p>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {sampleCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                onClearSampleTrades();
-                setStatusMsg('Removed all preloaded sample trades.');
-                setTimeout(() => setStatusMsg(null), 3000);
-              }}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Clear Sample Trades</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                onLoadSampleTrades();
-                setStatusMsg('Restored 6 November 2026 sample trades.');
-                setTimeout(() => setStatusMsg(null), 3000);
-              }}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-700 border border-[#334155] text-xs font-semibold text-sky-300 flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Reload 6 Sample Trades</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 2. Editable Strategy, Account & Prop Guardrail Parameters */}
+      {/* 2. Editable Backtest Parameters */}
       <div className="bg-[#111827] border border-[#334155] rounded-2xl p-4 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-sky-400" />
             <h2 className="text-sm font-bold text-slate-100">
-              Strategy, Account &amp; Prop Firm Parameters
+              Strategy &amp; Simulated Risk
             </h2>
           </div>
           <button
@@ -358,65 +316,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="setting-propTargetPct"
-              className="block text-xs font-medium text-slate-300 mb-1"
-            >
-              Prop Profit Target (%)
-            </label>
-            <input
-              id="setting-propTargetPct"
-              type="number"
-              step="0.5"
-              inputMode="decimal"
-              value={settings.propTargetPct}
-              onChange={(e) =>
-                handleFieldChange('propTargetPct', e.target.value)
-              }
-              className="w-full min-h-[44px] px-3.5 py-2 bg-[#0B1120] border border-sky-500/40 focus:border-sky-400 rounded-xl text-sm font-mono tabular-nums text-sky-200 focus:outline-none"
-            />
-          </div>
 
-          <div>
-            <label
-              htmlFor="setting-propTrailingDdPct"
-              className="block text-xs font-medium text-slate-300 mb-1"
-            >
-              Prop Max Trailing Drawdown (%)
-            </label>
-            <input
-              id="setting-propTrailingDdPct"
-              type="number"
-              step="0.5"
-              inputMode="decimal"
-              value={settings.propTrailingDdPct}
-              onChange={(e) =>
-                handleFieldChange('propTrailingDdPct', e.target.value)
-              }
-              className="w-full min-h-[44px] px-3.5 py-2 bg-[#0B1120] border border-sky-500/40 focus:border-sky-400 rounded-xl text-sm font-mono tabular-nums text-sky-200 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="setting-propDailyLossPct"
-              className="block text-xs font-medium text-slate-300 mb-1"
-            >
-              Prop Max Daily Loss Limit (%)
-            </label>
-            <input
-              id="setting-propDailyLossPct"
-              type="number"
-              step="0.5"
-              inputMode="decimal"
-              value={settings.propDailyLossPct}
-              onChange={(e) =>
-                handleFieldChange('propDailyLossPct', e.target.value)
-              }
-              className="w-full min-h-[44px] px-3.5 py-2 bg-[#0B1120] border border-sky-500/40 focus:border-sky-400 rounded-xl text-sm font-mono tabular-nums text-sky-200 focus:outline-none"
-            />
-          </div>
         </div>
       </div>
 
@@ -427,7 +327,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             Spreadsheet CSV Export &amp; Full JSON Backup
           </h2>
           <p className="text-xs text-slate-400">
-            Export your complete trade log with exact columns matching{' '}
+            Export your backtest trade log with columns matching{' '}
             <span className="font-mono text-slate-300">
               NAS100_5M_Breakout_Journal.xlsx
             </span>{' '}

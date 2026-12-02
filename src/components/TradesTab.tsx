@@ -18,7 +18,6 @@ import {
   OrderType,
   TradeDirection,
   TradeEntry,
-  TradeMode,
   VARIANT_IDS,
   WeekdayName,
 } from '../types/trading';
@@ -41,9 +40,7 @@ export const TradesTab: React.FC<TradesTabProps> = ({
   const [dirFilter, setDirFilter] = useState<'ALL' | TradeDirection>('ALL');
   const [orderFilter, setOrderFilter] = useState<'ALL' | OrderType>('ALL');
   const [weekdayFilter, setWeekdayFilter] = useState<'ALL' | WeekdayName>('ALL');
-  const [modeFilter, setModeFilter] = useState<'ALL' | TradeMode>('ALL');
   const [tagFilter, setTagFilter] = useState<'ALL' | ConfluenceTag>('ALL');
-  const [sampleOnly, setSampleOnly] = useState<boolean>(false);
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -54,11 +51,9 @@ export const TradesTab: React.FC<TradesTabProps> = ({
     return [...evaluatedTrades]
       .reverse()
       .filter((t) => {
-        if (sampleOnly && !t.isSample) return false;
         if (dirFilter !== 'ALL' && t.direction !== dirFilter) return false;
         if (orderFilter !== 'ALL' && t.orderType !== orderFilter) return false;
         if (weekdayFilter !== 'ALL' && t.weekday !== weekdayFilter) return false;
-        if (modeFilter !== 'ALL' && t.mode !== modeFilter) return false;
         if (tagFilter !== 'ALL' && !t.tags?.includes(tagFilter)) return false;
 
         if (searchQuery.trim() !== '') {
@@ -76,9 +71,7 @@ export const TradesTab: React.FC<TradesTabProps> = ({
     dirFilter,
     orderFilter,
     weekdayFilter,
-    modeFilter,
     tagFilter,
-    sampleOnly,
   ]);
 
   const toggleExpand = (id: string) => {
@@ -90,9 +83,7 @@ export const TradesTab: React.FC<TradesTabProps> = ({
     setDirFilter('ALL');
     setOrderFilter('ALL');
     setWeekdayFilter('ALL');
-    setModeFilter('ALL');
     setTagFilter('ALL');
-    setSampleOnly(false);
   };
 
   const getRBadgeStyle = (r: number | null) => {
@@ -129,22 +120,11 @@ export const TradesTab: React.FC<TradesTabProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSampleOnly((prev) => !prev)}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-              sampleOnly
-                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                : 'bg-[#0B1120] border-[#334155] text-slate-300 hover:border-slate-500'
-            }`}
-          >
-            Sample Only ({evaluatedTrades.filter((t) => t.isSample).length})
-          </button>
         </div>
 
         {/* Segmented Filter Controls (Zero native HTML selects, >=44px touch targets) */}
         <div className="space-y-2.5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {/* Direction Filter */}
             <div>
               <span className="block text-[11px] text-slate-400 mb-1">
@@ -191,28 +171,6 @@ export const TradesTab: React.FC<TradesTabProps> = ({
               </div>
             </div>
 
-            {/* Session Mode Filter */}
-            <div>
-              <span className="block text-[11px] text-slate-400 mb-1">
-                Session Mode
-              </span>
-              <div className="grid grid-cols-3 gap-1 bg-[#0B1120] p-1 rounded-xl border border-[#334155]">
-                {(['ALL', 'Backtest Replay', 'Live / Prop'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setModeFilter(m)}
-                    className={`min-h-[40px] px-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors truncate ${
-                      modeFilter === m
-                        ? 'bg-sky-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {m === 'Backtest Replay' ? 'Replay' : m === 'Live / Prop' ? 'Live' : 'ALL'}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
           {/* Weekday Segmented Toggle Strip */}
@@ -291,9 +249,7 @@ export const TradesTab: React.FC<TradesTabProps> = ({
             dirFilter !== 'ALL' ||
             orderFilter !== 'ALL' ||
             weekdayFilter !== 'ALL' ||
-            modeFilter !== 'ALL' ||
-            tagFilter !== 'ALL' ||
-            sampleOnly) && (
+            tagFilter !== 'ALL') && (
             <button
               type="button"
               onClick={resetFilters}
