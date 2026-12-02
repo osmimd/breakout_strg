@@ -85,7 +85,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       exportedAt: new Date().toISOString(),
       settings,
       trades: evaluatedTrades.map(
-        ({ weekday: _w, levels: _l, grades: _g, ...rawTrade }) => rawTrade
+        ({ weekday: _w, levels: _l, grades: _g, riskDollars: _r, ...rawTrade }) => rawTrade
       ),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {

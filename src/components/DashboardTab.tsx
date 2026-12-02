@@ -212,7 +212,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   // Trailing Drawdown from Peak Equity
   const currentTrailingDdDollars = Math.abs(
-    activeStats.currentDrawdownR * derived.riskDollars
+    activeStats.endingEquity - activeStats.peakEquity
   );
   const maxAllowedTrailingDdDollars =
     activeStats.peakEquity * (derived.propTrailingDdPct / 100);

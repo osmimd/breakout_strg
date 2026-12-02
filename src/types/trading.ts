@@ -69,7 +69,18 @@ export interface ComplianceChecks {
   followedSpreadEod: boolean;
 }
 
+export type ExitOutcome = 'TP' | 'SL' | 'BE' | 'EOD';
+export interface FirstExits {
+  baseline?: ExitOutcome;
+  extended?: ExitOutcome;
+  withBE?: ExitOutcome;
+}
+
 export interface TradeEntry {
+  // Immutable execution assumptions for this entry, retained through edits/backups.
+  settingsSnapshot?: StrategySettings;
+  settingsInferred?: boolean;
+  firstExits?: FirstExits;
   id: string;
   date: string;                // YYYY-MM-DD
   mode: TradeMode;
@@ -130,6 +141,7 @@ export interface EvaluatedTrade extends TradeEntry {
   weekday: WeekdayName;
   levels: CalculatedZoneLevels;
   grades: VariantGrades;
+  riskDollars: number;
 }
 
 export interface VariantDefinition {
