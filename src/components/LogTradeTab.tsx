@@ -15,6 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  FirstExits,
+  ExitOutcome,
   ALL_CONFLUENCE_TAGS,
   ComplianceChecks,
   ConfluenceTag,
@@ -36,6 +38,8 @@ import {
   formatR,
   getWeekdayFromDateString,
   gradeTradeVariants,
+  exitCandidates,
+  deriveSettings,
 } from '../utils/tradingEngine';
 import { LiveSessionStrip } from './LiveSessionStrip';
 
@@ -65,6 +69,7 @@ interface ScenarioPreset {
     hit90: YNFlag;
     hitSL: YNFlag;
   };
+  firstExits?: FirstExits;
   focusEod?: boolean;
 }
 
@@ -77,18 +82,21 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
   },
   {
     id: 'be-then-15r',
+    firstExits: { withBE: 'BE' },
     label: 'BE Stop → 1.5R',
     sub: 'Y · Y · Y · Y · N',
     flags: { hit45: 'Y', beStopped: 'Y', hit60: 'Y', hit90: 'Y', hitSL: 'N' },
   },
   {
     id: '10r-rev-sl',
+    firstExits: { baseline: 'TP', withBE: 'BE' },
     label: '1.0R → Reversed to SL',
     sub: 'Y · Y · Y · N · Y',
     flags: { hit45: 'Y', beStopped: 'Y', hit60: 'Y', hit90: 'N', hitSL: 'Y' },
   },
   {
     id: 'be-then-sl',
+    firstExits: { withBE: 'BE' },
     label: 'BE Stop → SL',
     sub: 'Y · Y · N · N · Y',
     flags: { hit45: 'Y', beStopped: 'Y', hit60: 'N', hit90: 'N', hitSL: 'Y' },
@@ -117,11 +125,13 @@ function getTodayIsoDate(): string {
 }
 
 export const LogTradeTab: React.FC<LogTradeTabProps> = ({
-  derived,
+  derived: currentDerived,
   editingTrade,
   onSaveTrade,
   onCancelEdit,
 }) => {
+  const derived = editingTrade?.settingsSnapshot ? deriveSettings(editingTrade.settingsSnapshot) : currentDerived;
+  const [firstExits, setFirstExits] = useState<FirstExits>({});
   const [mode, setMode] = useState<TradeMode>('Backtest Replay');
   const [date, setDate] = useState<string>(getTodayIsoDate);
   const [refHighStr, setRefHighStr] = useState<string>('28204.92');
@@ -158,6 +168,7 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
   // Sync editingTrade when loaded from Trades tab
   useEffect(() => {
     if (editingTrade) {
+      setFirstExits(editingTrade.firstExits || {});
       setMode(editingTrade.mode);
       setDate(editingTrade.date);
       setRefHighStr(String(editingTrade.refHigh));
@@ -247,10 +258,12 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
     if (val === 'N') {
       setBeStopped('N');
     }
+    setFirstExits({});
     setActivePresetId(null);
   };
 
   const applyPreset = (preset: ScenarioPreset) => {
+    setFirstExits(preset.firstExits || {});
     setHit45(preset.flags.hit45);
     setBeStopped(preset.flags.beStopped);
     setHit60(preset.flags.hit60);
@@ -285,6 +298,7 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
   const previewGrades = gradeTradeVariants(
     {
       date,
+      firstExits,
       setupType,
       direction,
       orderType,
@@ -370,6 +384,9 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
     }
 
     const entry: TradeEntry = {
+      firstExits: { ...firstExits },
+      settingsSnapshot: editingTrade?.settingsSnapshot || { ...derived },
+      settingsInferred: editingTrade?.settingsInferred ?? false,
       id: editingTrade ? editingTrade.id : `trade-${Date.now()}`,
       date,
       mode,
@@ -413,6 +430,9 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
 
   return (
     <form onSubmit={handleSave} className="space-y-4 pb-24 lg:pb-10">
+      {editingTrade?.settingsSnapshot && (
+        <p className="text-xs text-sky-200">Using this trade’s saved settings: {derived.slPts} point stop, {derived.extTargetR}R extended target, ${derived.riskDollars.toFixed(2)} risk. Global setting changes apply to new entries.</p>
+      )}
       {/* 1. Live Session Status Strip */}
       <LiveSessionStrip />
 
@@ -931,10 +951,11 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
                   sub:
                     hit45 === 'N'
                       ? 'Auto-disabled when +0.75R was not reached'
-                      : 'Stopped at 0.0R entry before hitting +90pt',
+                      : 'Returned to entry after activation; confirm the first exit below',
                   value: hit45 === 'N' ? 'N' : beStopped,
                   onChange: (v: YNFlag) => {
                     setBeStopped(v);
+                    setFirstExits({});
                     setActivePresetId(null);
                   },
                   disabled: hit45 === 'N',
@@ -945,6 +966,7 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
                   value: hit60,
                   onChange: (v: YNFlag) => {
                     setHit60(v);
+                    setFirstExits({});
                     setActivePresetId(null);
                   },
                   disabled: false,
@@ -955,6 +977,7 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
                   value: hit90,
                   onChange: (v: YNFlag) => {
                     setHit90(v);
+                    setFirstExits({});
                     setActivePresetId(null);
                   },
                   disabled: false,
@@ -965,6 +988,7 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
                   value: hitSL,
                   onChange: (v: YNFlag) => {
                     setHitSL(v);
+                    setFirstExits({});
                     setActivePresetId(null);
                   },
                   disabled: false,
@@ -1010,6 +1034,31 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
                 </div>
               ))}
             </div>
+
+            {direction !== 'NONE' && setupType !== 'No_Trade' && (
+              <div className="space-y-3 rounded-xl border border-amber-500/40 p-3">
+                <h3 className="text-sm font-semibold">Confirm the first exit</h3>
+                <p className="text-xs text-slate-400">For each strategy, select what ended the trade first. Later price moves do not change that result. Leave unknown ordering unresolved; it will not count in statistics.</p>
+                {([
+                  ['baseline', '1R target, no breakeven'],
+                  ['extended', `${derived.extTargetR}R target, no breakeven`],
+                  ['withBE', `${derived.extTargetR}R target, with breakeven`],
+                ] as const).map(([kind, label]) => {
+                  const candidates = exitCandidates({ date, setupType, direction, orderType, hit45, beStopped, hit60, hit90, hitSL, eodPts }, kind);
+                  return (
+                    <label key={kind} className="block text-xs text-slate-200">
+                      {label}
+                      <select aria-label={`First exit: ${label}`} value={firstExits[kind] || ''}
+                        onChange={e => setFirstExits(prev => ({ ...prev, [kind]: (e.target.value || undefined) as ExitOutcome | undefined }))}
+                        className="mt-1 block w-full min-h-[44px] rounded-lg bg-slate-800 px-3">
+                        <option value="">{candidates.length === 1 ? `Only recorded exit: ${candidates[0]}` : 'Unknown — excluded until resolved'}</option>
+                        {candidates.map(exit => <option key={exit} value={exit}>{exit === 'TP' ? 'Target hit first' : exit === 'SL' ? 'Stop loss hit first' : exit === 'BE' ? 'Breakeven stop hit first' : 'Closed at end of day'}</option>)}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
 
             {/* 16:00 NY EOD Points Input */}
             <div

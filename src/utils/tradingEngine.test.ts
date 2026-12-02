@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  snapshotTrades,
+  buildWeekdayPerformance,
   calculateVariantStats,
   calculateZoneLevels,
   deriveSettings,
@@ -107,4 +109,83 @@ test('calculateVariantStats computes accurate Net R, Profit Factor, Drawdown, an
 
   const csv = generateTradesCsv(evaluated);
   assert.ok(csv.includes('Date,Weekday,Mode,High_0955,Low_0955,Mid,Upper,Lower,Setup,Direction,Order,Hit45,BE_Stopped,Hit60,Hit90,HitSL,EOD_Pts,Baseline_R,UpgradeA_R,UpgradeB_R,AltNoBE_R,UpgradeD_R,Compliance_Pct,Tags,Notes'));
+});
+
+test('ambiguous SL/TP flags are unresolved until the first exit is recorded', () => {
+  const d = deriveSettings(DEFAULT_SETTINGS);
+  const trade = { ...PRELOADED_SAMPLE_TRADES[2], hitSL: 'Y' as const, firstExits: undefined };
+  assert.equal(gradeTradeVariants(trade, d).baseline, null);
+  assert.equal(gradeTradeVariants(trade, d).upgradeA, null);
+  assert.equal(gradeTradeVariants(trade, d).altNoBE, null);
+  const stopped = gradeTradeVariants({ ...trade, firstExits: { baseline: 'SL', extended: 'SL', withBE: 'SL' } }, d);
+  assert.equal(stopped.baseline, -1.025);
+  assert.equal(stopped.altNoBE, -1.025);
+  assert.equal(stopped.upgradeA, -1.025);
+  const targeted = gradeTradeVariants({ ...trade, firstExits: { baseline: 'TP', extended: 'TP', withBE: 'TP' } }, d);
+  assert.equal(targeted.baseline, 0.975);
+  assert.equal(targeted.altNoBE, 1.475);
+  assert.equal(targeted.upgradeA, 1.475);
+});
+
+test('BE before target and target before BE produce different outcomes', () => {
+  const d = deriveSettings(DEFAULT_SETTINGS);
+  const trade = PRELOADED_SAMPLE_TRADES[1];
+  assert.equal(gradeTradeVariants({ ...trade, firstExits: undefined }, d).upgradeA, null);
+  assert.equal(gradeTradeVariants({ ...trade, firstExits: { withBE: 'BE' } }, d).upgradeA, -0.025);
+  assert.equal(gradeTradeVariants({ ...trade, firstExits: { withBE: 'TP' } }, d).upgradeA, 1.475);
+  assert.equal(gradeTradeVariants({ ...trade, firstExits: { withBE: 'SL' } }, d).upgradeA, null);
+});
+
+test('baseline target before SL can coexist with a later extended SL and earlier BE', () => {
+  const d = deriveSettings(DEFAULT_SETTINGS);
+  const trade = { ...PRELOADED_SAMPLE_TRADES[1], hit90: 'N' as const, hitSL: 'Y' as const,
+    firstExits: { baseline: 'TP' as const, extended: 'SL' as const, withBE: 'BE' as const } };
+  const grades = gradeTradeVariants(trade, d);
+  assert.equal(grades.baseline, 0.975);
+  assert.equal(grades.altNoBE, -1.025);
+  assert.equal(grades.upgradeA, -0.025);
+});
+
+test('snapshot migration is idempotent and preserves settings across edits and JSON restore', () => {
+  const { settingsSnapshot: ignored, ...legacy } = PRELOADED_SAMPLE_TRADES[2];
+  const saved = snapshotTrades([legacy], DEFAULT_SETTINGS);
+  assert.equal(saved[0].settingsInferred, true);
+  const changed = { ...DEFAULT_SETTINGS, halfZonePts: 50, riskPercent: 2, extTargetR: 3, spreadPts: 5 };
+  const original = evaluateTrades(saved, deriveSettings(DEFAULT_SETTINGS))[0];
+  const restored = snapshotTrades(JSON.parse(JSON.stringify(saved)), changed);
+  const evaluated = evaluateTrades(restored, deriveSettings(changed))[0];
+  assert.deepEqual(evaluated.grades, original.grades);
+  assert.deepEqual(evaluated.levels, original.levels);
+  assert.equal(evaluated.riskDollars, 12.5);
+  assert.deepEqual(snapshotTrades(saved, changed), saved);
+  const edited = evaluateTrades([{ ...restored[0], notes: 'Edited later' }], deriveSettings(changed))[0];
+  assert.deepEqual(edited.grades, original.grades);
+  const csv = generateTradesCsv([evaluated]);
+  assert.ok(csv.includes('Settings_JSON'));
+});
+
+test('dollar totals, weekday totals, and drawdowns use each trade’s saved risk', () => {
+  const changed = { ...DEFAULT_SETTINGS, riskPercent: 1 };
+  const trades = [
+    { ...PRELOADED_SAMPLE_TRADES[0], date: '2026-11-03' },
+    { ...PRELOADED_SAMPLE_TRADES[2], date: '2026-11-10', settingsSnapshot: changed },
+  ];
+  const evaluated = evaluateTrades(trades, deriveSettings({ ...changed, riskPercent: 5 }));
+  const stats = calculateVariantStats(evaluated, 'baseline', deriveSettings(DEFAULT_SETTINGS));
+  const expected = -1.025 * 12.5 + 0.975 * 25;
+  assert.equal(stats.netDollars, expected);
+  assert.equal(stats.maxDrawdownDollars, -1.025 * 12.5);
+  assert.equal(stats.maxDrawdownPct, 1.025 * 12.5 / 2500 * 100);
+  const weekdays = buildWeekdayPerformance(evaluated, 'baseline', deriveSettings(changed));
+  assert.equal(weekdays.find(d => d.weekday === 'Tuesday')?.netDollars, Number(expected.toFixed(2)));
+});
+
+test('unresolved results do not enter statistics; EOD and skip filters still work', () => {
+  const d = deriveSettings(DEFAULT_SETTINGS);
+  const ambiguous = { ...PRELOADED_SAMPLE_TRADES[2], hitSL: 'Y' as const };
+  assert.equal(calculateVariantStats(evaluateTrades([ambiguous], d), 'baseline', d).trades, 0);
+  const eod = { ...PRELOADED_SAMPLE_TRADES[0], hitSL: 'N' as const, eodPts: 12 };
+  assert.equal(gradeTradeVariants(eod, d).baseline, 12 / 60 - 0.025);
+  assert.equal(gradeTradeVariants(eod, d).upgradeB, null);
+  assert.equal(gradeTradeVariants({ ...eod, setupType: 'No_Trade' }, d).baseline, null);
 });

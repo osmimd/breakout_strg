@@ -20,6 +20,7 @@ import {
   calculateVariantStats,
   deriveSettings,
   evaluateTrades,
+  snapshotTrades,
   formatR,
 } from './utils/tradingEngine';
 import { LogTradeTab } from './components/LogTradeTab';
@@ -55,7 +56,7 @@ export default function App() {
       if (saved !== null) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed;
+          return snapshotTrades(parsed, settings);
         }
       }
     } catch {
@@ -64,9 +65,9 @@ export default function App() {
     // Pre-seed on first launch (only if empty / never initialized)
     localStorage.setItem(
       STORAGE_KEY_TRADES,
-      JSON.stringify(PRELOADED_SAMPLE_TRADES)
+      JSON.stringify(snapshotTrades(PRELOADED_SAMPLE_TRADES, DEFAULT_SETTINGS))
     );
-    return PRELOADED_SAMPLE_TRADES;
+    return snapshotTrades(PRELOADED_SAMPLE_TRADES, DEFAULT_SETTINGS);
   });
 
   const [activeVariant, setActiveVariant] = useState<VariantId>(() => {
@@ -149,7 +150,7 @@ export default function App() {
   const handleLoadSampleTrades = () => {
     setTrades((prev) => {
       const nonSample = prev.filter((t) => !t.isSample);
-      return [...PRELOADED_SAMPLE_TRADES, ...nonSample];
+      return [...snapshotTrades(PRELOADED_SAMPLE_TRADES, DEFAULT_SETTINGS), ...nonSample];
     });
   };
 
@@ -160,7 +161,7 @@ export default function App() {
     if (data.settings) {
       setSettings({ ...DEFAULT_SETTINGS, ...data.settings });
     }
-    setTrades(data.trades);
+    setTrades(snapshotTrades(data.trades, { ...DEFAULT_SETTINGS, ...(data.settings || settings) }));
   };
 
   const navItems: {
@@ -277,9 +278,22 @@ export default function App() {
 
         {/* Active Tab Viewport */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4">
+          {trades.some(t => t.settingsInferred) && (
+            <p className="mb-4 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200">
+              Older entries had no settings history. Their settings were frozen using the saved settings available when upgraded (or restored). Earlier settings cannot be recovered automatically.
+            </p>
+          )}
+          {evaluatedTrades.some(t => t.direction !== 'NONE' && t.setupType !== 'No_Trade' &&
+            (t.grades.baseline === null || t.grades.upgradeA === null ||
+              (t.weekday !== 'Monday' && t.grades.altNoBE === null))) && (
+            <p className="mb-4 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200">
+              Some trades need exit details. Edit those entries to confirm the first exit or EOD points. Unresolved variant results are excluded from statistics.
+            </p>
+          )}
           {activeTab === 'log' && (
             <LogTradeTab
               derived={derived}
+              key={editingTrade?.id ?? "new"}
               editingTrade={editingTrade}
               onSaveTrade={handleSaveTrade}
               onCancelEdit={() => setEditingTrade(null)}

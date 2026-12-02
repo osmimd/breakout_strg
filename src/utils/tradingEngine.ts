@@ -1,4 +1,6 @@
 import {
+  ExitOutcome,
+  FirstExits,
   CalculatedZoneLevels,
   ComplianceChecks,
   ConfluenceTag,
@@ -236,89 +238,54 @@ export function calculateComplianceScore(checks: ComplianceChecks): number {
   return Math.round((passed / 5) * 100);
 }
 
-/**
- * Exact 5-Variant Auto-Grading Engine
- */
-export function gradeTradeVariants(
-  trade: Pick<
-    TradeEntry,
-    | 'date'
-    | 'setupType'
-    | 'direction'
-    | 'orderType'
-    | 'hit45'
-    | 'beStopped'
-    | 'hit60'
-    | 'hit90'
-    | 'hitSL'
-    | 'eodPts'
-  >,
-  derived: DerivedSettings
-): VariantGrades {
+/** Capture missing historical settings once; never replace an existing snapshot. */
+export function snapshotTrades(trades: TradeEntry[], settings: StrategySettings): TradeEntry[] {
+  return trades.map(trade => trade.settingsSnapshot ? trade : {
+    ...trade, settingsSnapshot: { ...settings }, settingsInferred: true,
+  });
+}
+
+type GradingInput = Pick<TradeEntry, 'date' | 'setupType' | 'direction' | 'orderType' |
+  'hit45' | 'beStopped' | 'hit60' | 'hit90' | 'hitSL' | 'eodPts' | 'firstExits' | 'settingsSnapshot'>;
+
+// A flag means the level was visited; it does not establish which exit occurred first.
+export function exitCandidates(trade: GradingInput, kind: keyof FirstExits): ExitOutcome[] {
+  const candidates: ExitOutcome[] = [];
+  if ((kind === 'baseline' ? trade.hit60 : trade.hit90) === 'Y') candidates.push('TP');
+  if (trade.hitSL === 'Y') candidates.push('SL');
+  if (kind === 'withBE' && trade.hit45 === 'Y' && trade.beStopped === 'Y') candidates.push('BE');
+  if (!candidates.length && trade.eodPts !== null && trade.eodPts !== undefined &&
+      Number.isFinite(Number(trade.eodPts))) candidates.push('EOD');
+  return candidates;
+}
+
+export function gradeTradeVariants(trade: GradingInput, currentSettings: DerivedSettings): VariantGrades {
+  const derived = trade.settingsSnapshot ? deriveSettings(trade.settingsSnapshot) : currentSettings;
   if (trade.direction === 'NONE' || trade.setupType === 'No_Trade') {
-    return {
-      baseline: null,
-      upgradeA: null,
-      upgradeB: null,
-      altNoBE: null,
-      upgradeD: null,
-    };
+    return { baseline: null, upgradeA: null, upgradeB: null, altNoBE: null, upgradeD: null };
   }
-
-  const weekday = getWeekdayFromDateString(trade.date);
   const { spreadR, slPts, extTargetR } = derived;
-  const hasEod =
-    trade.eodPts !== null &&
-    trade.eodPts !== undefined &&
-    !Number.isNaN(Number(trade.eodPts));
-  const eodR = hasEod ? Number(trade.eodPts) / slPts - spreadR : null;
-
-  // 1. Baseline (Video 1.0R)
-  let baseline: number | null = null;
-  if (trade.hit60 === 'Y') {
-    baseline = 1 - spreadR;
-  } else if (trade.hitSL === 'Y') {
-    baseline = -1 - spreadR;
-  } else if (eodR !== null) {
-    baseline = eodR;
-  }
-
-  // 2. Upgrade A (1.5R + BE @ 0.75R)
-  let upgradeA: number | null = null;
-  if (trade.hit45 === 'Y' && trade.beStopped === 'Y') {
-    upgradeA = 0 - spreadR;
-  } else if (trade.hit90 === 'Y') {
-    upgradeA = extTargetR - spreadR;
-  } else if (trade.hitSL === 'Y') {
-    upgradeA = -1 - spreadR;
-  } else if (eodR !== null) {
-    upgradeA = eodR;
-  }
-
-  // 3. Upgrade B (1.5R + BE, Skip Mondays)
-  const upgradeB: number | null = weekday === 'Monday' ? null : upgradeA;
-
-  // 4. Alt No-BE (1.5R, Skip Mondays)
-  let altNoBE: number | null = null;
-  if (weekday === 'Monday') {
-    altNoBE = null;
-  } else if (trade.hit90 === 'Y') {
-    altNoBE = extTargetR - spreadR;
-  } else if (trade.hitSL === 'Y') {
-    altNoBE = -1 - spreadR;
-  } else if (eodR !== null) {
-    altNoBE = eodR;
-  }
-
-  // 5. Upgrade D (Limit Only, 1.0R)
-  const upgradeD: number | null = trade.orderType !== 'Limit' ? null : baseline;
-
+  const resolve = (kind: keyof FirstExits): number | null => {
+    const candidates = exitCandidates(trade, kind);
+    const selected = trade.firstExits?.[kind];
+    // Invalid/stale choices and unknown ordering must never silently become wins.
+    const exit = selected ? (candidates.includes(selected) ? selected : null)
+      : candidates.length === 1 ? candidates[0] : null;
+    if (exit === 'TP') return (kind === 'baseline' ? 1 : extTargetR) - spreadR;
+    if (exit === 'SL') return -1 - spreadR;
+    if (exit === 'BE') return -spreadR;
+    if (exit === 'EOD') return Number(trade.eodPts) / slPts - spreadR;
+    return null;
+  };
+  const baseline = resolve('baseline');
+  const upgradeA = resolve('withBE');
+  const monday = getWeekdayFromDateString(trade.date) === 'Monday';
   return {
     baseline,
     upgradeA,
-    upgradeB,
-    altNoBE,
-    upgradeD,
+    upgradeB: monday ? null : upgradeA,
+    altNoBE: monday ? null : resolve('extended'),
+    upgradeD: trade.orderType === 'Limit' ? baseline : null,
   };
 }
 
@@ -333,13 +300,15 @@ export function evaluateTrades(
     })
     .map((trade) => {
       const weekday = getWeekdayFromDateString(trade.date);
-      const levels = calculateZoneLevels(trade.refHigh, trade.refLow, derived);
+      const tradeSettings = trade.settingsSnapshot ? deriveSettings(trade.settingsSnapshot) : derived;
+      const levels = calculateZoneLevels(trade.refHigh, trade.refLow, tradeSettings);
       const grades = gradeTradeVariants(trade, derived);
       return {
         ...trade,
         weekday,
         levels,
         grades,
+        riskDollars: tradeSettings.riskDollars,
       };
     });
 }
@@ -358,6 +327,10 @@ export function calculateVariantStats(
   let breakevens = 0;
   let grossProfitR = 0;
   let grossLossR = 0;
+  let netDollars = 0;
+  let peakDollars = 0;
+  let maxDrawdownDollars = 0;
+  let maxDrawdownPct = 0;
   let cumR = 0;
   let peakR = 0;
   let maxDrawdownR = 0;
@@ -369,6 +342,12 @@ export function calculateVariantStats(
   for (const t of validTrades) {
     const r = t.grades[variantId] as number;
     cumR += r;
+    netDollars += r * t.riskDollars;
+    peakDollars = Math.max(peakDollars, netDollars);
+    const dollarDrawdown = netDollars - peakDollars;
+    maxDrawdownDollars = Math.min(maxDrawdownDollars, dollarDrawdown);
+    const equityAtPeak = derived.accountSize + peakDollars;
+    if (equityAtPeak > 0) maxDrawdownPct = Math.max(maxDrawdownPct, -dollarDrawdown / equityAtPeak * 100);
     if (cumR > peakR) {
       peakR = cumR;
     }
@@ -399,7 +378,6 @@ export function calculateVariantStats(
   const tradesCount = validTrades.length;
   const winRate = tradesCount > 0 ? (wins / tradesCount) * 100 : 0;
   const netR = cumR;
-  const netDollars = netR * derived.riskDollars;
   const expectancyR = tradesCount > 0 ? netR / tradesCount : 0;
 
   let profitFactor = 0;
@@ -413,11 +391,8 @@ export function calculateVariantStats(
   }
 
   const currentDrawdownR = cumR - peakR;
-  const maxDrawdownDollars = maxDrawdownR * derived.riskDollars;
   const endingEquity = derived.accountSize + netDollars;
-  const peakEquity = derived.accountSize + peakR * derived.riskDollars;
-  const maxDrawdownPct =
-    peakEquity > 0 ? (Math.abs(maxDrawdownDollars) / peakEquity) * 100 : 0;
+  const peakEquity = derived.accountSize + peakDollars;
 
   const avgCompliance =
     evaluatedTrades.length > 0
@@ -524,7 +499,7 @@ export function buildWeekdayPerformance(
       wins,
       winRate,
       netR: Number(netR.toFixed(3)),
-      netDollars: Number((netR * derived.riskDollars).toFixed(2)),
+      netDollars: Number(dayTrades.reduce((sum, t) => sum + (t.grades[variantId] as number) * t.riskDollars, 0).toFixed(2)),
     };
   });
 }
@@ -657,6 +632,8 @@ export function generateTradesCsv(evaluatedTrades: EvaluatedTrade[]): string {
     'Compliance_Pct',
     'Tags',
     'Notes',
+    'First_Exit_Baseline', 'First_Exit_Extended', 'First_Exit_With_BE',
+    'Risk_Dollars', 'Settings_Inferred', 'Settings_JSON',
   ];
 
   const escapeCsvCell = (val: string | number | null | undefined): string => {
@@ -694,6 +671,8 @@ export function generateTradesCsv(evaluatedTrades: EvaluatedTrade[]): string {
     t.complianceScore,
     (t.tags || []).join('; '),
     t.notes || '',
+    t.firstExits?.baseline, t.firstExits?.extended, t.firstExits?.withBE,
+    t.riskDollars, t.settingsInferred ? 'Y' : 'N', JSON.stringify(t.settingsSnapshot),
   ]);
 
   return [

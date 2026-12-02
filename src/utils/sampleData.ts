@@ -44,10 +44,12 @@ export const PRELOADED_SAMPLE_TRADES: TradeEntry[] = [
     tags: ['Choppy Range'],
     notes: 'Sample: Monday Limit loss (skipped by Upgrade B)',
     isSample: true,
+    settingsSnapshot: { ...DEFAULT_SETTINGS },
     createdAt: 1762099200001,
   },
   {
     id: 'sample-2026-11-03',
+    firstExits: { withBE: 'BE' },
     date: '2026-11-03',
     mode: 'Backtest Replay',
     refHigh: 28164.22,
@@ -68,6 +70,7 @@ export const PRELOADED_SAMPLE_TRADES: TradeEntry[] = [
     tags: ['HTF Liquidity Sweep'],
     notes: 'Sample: Hit +45pt -> BE stopped -> later rallied to +90pt',
     isSample: true,
+    settingsSnapshot: { ...DEFAULT_SETTINGS },
     createdAt: 1762185600002,
   },
   {
@@ -92,6 +95,7 @@ export const PRELOADED_SAMPLE_TRADES: TradeEntry[] = [
     tags: ['Clean Trend', 'HTF Liquidity Sweep', 'Candle > 60pt'],
     notes: 'Sample: +60pt up sweep eliminated Longs -> clean 1.5R Short win',
     isSample: true,
+    settingsSnapshot: { ...DEFAULT_SETTINGS },
     createdAt: 1762272000003,
   },
   {
@@ -116,6 +120,7 @@ export const PRELOADED_SAMPLE_TRADES: TradeEntry[] = [
     tags: ['Choppy Range', 'Candle > 60pt'],
     notes: 'Sample: Direct -1R Stop Loss',
     isSample: true,
+    settingsSnapshot: { ...DEFAULT_SETTINGS },
     createdAt: 1762790400004,
   },
   {
@@ -140,6 +145,7 @@ export const PRELOADED_SAMPLE_TRADES: TradeEntry[] = [
     tags: ['Clean Trend', 'Candle > 60pt'],
     notes: 'Sample: Clean OCO Long breakout to 1.5R',
     isSample: true,
+    settingsSnapshot: { ...DEFAULT_SETTINGS },
     createdAt: 1762876800005,
   },
   {
@@ -164,6 +170,7 @@ export const PRELOADED_SAMPLE_TRADES: TradeEntry[] = [
     tags: ['Clean Trend', 'HTF Liquidity Sweep', 'Candle > 60pt'],
     notes: 'Sample: -60pt sweep eliminated Shorts -> clean 1.5R Long win',
     isSample: true,
+    settingsSnapshot: { ...DEFAULT_SETTINGS },
     createdAt: 1762963200006,
   },
 ];
