@@ -1,0 +1,6 @@
+{
+  "name": "NAS100 5M Breakout Journal",
+  "description": "Mobile-first quantitative trading journal and multi-variant backtesting web application for the NAS100 5-minute 09:55 NY reference candle breakout strategy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
