@@ -313,7 +313,7 @@ export const RulesTab: React.FC<RulesTabProps> = ({ derived }) => {
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-emerald-400" />
             <h2 className="text-sm font-bold text-slate-100">
-              7-Step Mechanical Replay &amp; Live Playbook
+              7-Step Manual Backtest Playbook
             </h2>
           </div>
           <span className="text-xs text-slate-400">
@@ -417,12 +417,12 @@ export const RulesTab: React.FC<RulesTabProps> = ({ derived }) => {
         </div>
       </div>
 
-      {/* 5. 5-Variant Definitions & 3-Year Historical Benchmark Table */}
+      {/* 5. Strategy Variations */}
       <div className="bg-[#111827] border border-[#334155] rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-100">
-            5-Variant Definitions &amp; 3-Year Historical Quantitative Benchmark
+            Strategy Variations to Compare
           </h2>
         </div>
 
@@ -432,21 +432,15 @@ export const RulesTab: React.FC<RulesTabProps> = ({ derived }) => {
               <tr className="border-b border-[#334155] text-slate-400">
                 <th className="py-2.5 pr-3">Variant</th>
                 <th className="py-2.5 px-2.5">Rule Specification</th>
-                <th className="py-2.5 px-2.5 text-right">3-Yr Net R</th>
-                <th className="py-2.5 px-2.5 text-right">3-Yr PF</th>
-                <th className="py-2.5 pl-2.5 text-right">3-Yr WR%</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#334155]/60">
               {VARIANT_IDS.map((vid) => {
                 const def = VARIANT_DEFINITIONS[vid];
-                const isPrimary = vid === 'upgradeB';
                 return (
                   <tr
                     key={vid}
-                    className={
-                      isPrimary ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40'
-                    }
+                    className="hover:bg-slate-800/40"
                   >
                     <td className="py-3 pr-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
@@ -466,15 +460,6 @@ export const RulesTab: React.FC<RulesTabProps> = ({ derived }) => {
                     </td>
                     <td className="py-3 px-2.5 text-slate-300 max-w-md">
                       {def.description}
-                    </td>
-                    <td className="py-3 px-2.5 text-right font-mono tabular-nums font-bold text-emerald-400 whitespace-nowrap">
-                      {def.benchmark3YrR}
-                    </td>
-                    <td className="py-3 px-2.5 text-right font-mono tabular-nums font-semibold text-sky-300 whitespace-nowrap">
-                      {def.benchmark3YrPF}
-                    </td>
-                    <td className="py-3 pl-2.5 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">
-                      {def.benchmark3YrWR}
                     </td>
                   </tr>
                 );

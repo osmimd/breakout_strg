@@ -32,9 +32,6 @@ export const VARIANT_DEFINITIONS: Record<VariantId, VariantDefinition> = {
     subtitle: '1.0R Target · Stop & Limit · Mon–Fri',
     description: 'Original mechanical rules: ±30pt zone from 09:55 NY mid, 60pt SL (1R), fixed 60pt TP (1.0R), no breakeven stop, trades all 5 weekdays.',
     color: '#94A3B8',
-    benchmark3YrR: '+2.84R',
-    benchmark3YrPF: '1.01',
-    benchmark3YrWR: '51.4%',
   },
   upgradeA: {
     id: 'upgradeA',
@@ -43,20 +40,14 @@ export const VARIANT_DEFINITIONS: Record<VariantId, VariantDefinition> = {
     subtitle: '1.5R Target · BE @ +45pt · Mon–Fri',
     description: 'Extends profit target to 1.5R (90pt) and moves stop loss to entry once price reaches +0.75R (+45pt). Trades Monday through Friday.',
     color: '#38BDF8',
-    benchmark3YrR: '+42.17R',
-    benchmark3YrPF: '1.16',
-    benchmark3YrWR: '44.8%',
   },
   upgradeB: {
     id: 'upgradeB',
     name: 'Upgrade B (1.5R + BE, Skip Mon)',
     shortName: 'Upgrade B',
     subtitle: '1.5R Target · BE @ +45pt · Tue–Fri',
-    description: 'Primary production variant: 1.5R target (90pt) with breakeven stop at +0.75R (+45pt) while skipping Mondays to eliminate low-expectancy opening week chop.',
+    description: 'Comparison variant: 1.5R target (90pt) with breakeven stop at +0.75R (+45pt) while skipping Mondays.',
     color: '#10B981',
-    benchmark3YrR: '+47.67R',
-    benchmark3YrPF: '1.22',
-    benchmark3YrWR: '46.5%',
   },
   altNoBE: {
     id: 'altNoBE',
@@ -65,9 +56,6 @@ export const VARIANT_DEFINITIONS: Record<VariantId, VariantDefinition> = {
     subtitle: '1.5R Target · No BE Move · Tue–Fri',
     description: 'Holds full 60pt stop loss without moving to breakeven at +45pt, capturing runners that pull back to entry before hitting +90pt (1.5R). Skips Mondays.',
     color: '#A855F7',
-    benchmark3YrR: '+45.63R',
-    benchmark3YrPF: '1.17',
-    benchmark3YrWR: '42.9%',
   },
   upgradeD: {
     id: 'upgradeD',
@@ -76,9 +64,6 @@ export const VARIANT_DEFINITIONS: Record<VariantId, VariantDefinition> = {
     subtitle: '1.0R Target · Limit Orders Only',
     description: 'Filters Baseline to only take Limit pullback entries at the ±30pt zone edge when price is already outside the zone at 10:15 NY.',
     color: '#F59E0B',
-    benchmark3YrR: '+1.29R',
-    benchmark3YrPF: '1.01',
-    benchmark3YrWR: '51.1%',
   },
 };
 
@@ -679,4 +664,9 @@ export function generateTradesCsv(evaluatedTrades: EvaluatedTrade[]): string {
     headers.join(','),
     ...rows.map((row) => row.map(escapeCsvCell).join(',')),
   ].join('\n');
+}
+
+/** Keep imported legacy live/sample entries in backups, outside research results. */
+export function selectBacktestTrades<T extends TradeEntry>(trades: T[]): T[] {
+  return trades.filter(trade => !trade.isSample && trade.mode === 'Backtest Replay');
 }

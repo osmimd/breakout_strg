@@ -13,7 +13,6 @@ import {
 } from './types/trading';
 import {
   DEFAULT_SETTINGS,
-  PRELOADED_SAMPLE_TRADES,
 } from './utils/sampleData';
 import {
   VARIANT_DEFINITIONS,
@@ -21,6 +20,7 @@ import {
   deriveSettings,
   evaluateTrades,
   snapshotTrades,
+  selectBacktestTrades,
   formatR,
 } from './utils/tradingEngine';
 import { LogTradeTab } from './components/LogTradeTab';
@@ -62,12 +62,7 @@ export default function App() {
     } catch {
       // ignore localStorage read errors
     }
-    // Pre-seed on first launch (only if empty / never initialized)
-    localStorage.setItem(
-      STORAGE_KEY_TRADES,
-      JSON.stringify(snapshotTrades(PRELOADED_SAMPLE_TRADES, DEFAULT_SETTINGS))
-    );
-    return snapshotTrades(PRELOADED_SAMPLE_TRADES, DEFAULT_SETTINGS);
+    return [];
   });
 
   const [activeVariant, setActiveVariant] = useState<VariantId>(() => {
@@ -79,7 +74,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    return 'upgradeB';
+    return 'baseline';
   });
 
   const [editingTrade, setEditingTrade] = useState<TradeEntry | null>(null);
@@ -110,7 +105,7 @@ export default function App() {
 
   const derived = useMemo(() => deriveSettings(settings), [settings]);
   const evaluatedTrades = useMemo(
-    () => evaluateTrades(trades, derived),
+    () => evaluateTrades(selectBacktestTrades(trades), derived),
     [trades, derived]
   );
 
@@ -147,13 +142,6 @@ export default function App() {
     setTrades((prev) => prev.filter((t) => !t.isSample));
   };
 
-  const handleLoadSampleTrades = () => {
-    setTrades((prev) => {
-      const nonSample = prev.filter((t) => !t.isSample);
-      return [...snapshotTrades(PRELOADED_SAMPLE_TRADES, DEFAULT_SETTINGS), ...nonSample];
-    });
-  };
-
   const handleRestoreBackup = (data: {
     settings?: StrategySettings;
     trades: TradeEntry[];
@@ -186,7 +174,7 @@ export default function App() {
               NAS100 5M Breakout
             </div>
             <div className="text-xs text-slate-400 mt-0.5">
-              09:55 NY Multi-Variant Journal
+              New York Manual Backtesting
             </div>
           </div>
 
@@ -251,7 +239,7 @@ export default function App() {
         {/* Compact Top Header Bar */}
         <header className="sticky top-0 z-20 h-14 bg-[#0B1120]/95 backdrop-blur-md border-b border-[#334155] px-4 lg:px-8 flex items-center justify-between gap-4">
           <span className="text-sm sm:text-base font-bold tracking-tight text-slate-100 whitespace-nowrap truncate">
-            NAS100 5M Breakout Journal
+            NAS100 Manual Backtest
           </span>
 
           <div className="flex items-center gap-3 shrink-0 text-xs font-mono tabular-nums">
@@ -278,7 +266,7 @@ export default function App() {
 
         {/* Active Tab Viewport */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4">
-          {trades.some(t => t.settingsInferred) && (
+          {evaluatedTrades.some(t => t.settingsInferred) && (
             <p className="mb-4 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200">
               Older entries had no settings history. Their settings were frozen using the saved settings available when upgraded (or restored). Earlier settings cannot be recovered automatically.
             </p>
@@ -325,11 +313,10 @@ export default function App() {
             <SettingsTab
               settings={settings}
               derived={derived}
-              evaluatedTrades={evaluatedTrades}
+              evaluatedTrades={evaluateTrades(trades, derived)}
               onUpdateSettings={setSettings}
               onClearSampleTrades={handleClearSampleTrades}
               onRestoreBackup={handleRestoreBackup}
-              onLoadSampleTrades={handleLoadSampleTrades}
             />
           )}
         </main>

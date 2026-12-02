@@ -25,7 +25,6 @@ import {
   SetupType,
   TradeDirection,
   TradeEntry,
-  TradeMode,
   VARIANT_IDS,
   YNFlag,
 } from '../types/trading';
@@ -41,7 +40,6 @@ import {
   exitCandidates,
   deriveSettings,
 } from '../utils/tradingEngine';
-import { LiveSessionStrip } from './LiveSessionStrip';
 
 interface LogTradeTabProps {
   derived: DerivedSettings;
@@ -132,7 +130,6 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
 }) => {
   const derived = editingTrade?.settingsSnapshot ? deriveSettings(editingTrade.settingsSnapshot) : currentDerived;
   const [firstExits, setFirstExits] = useState<FirstExits>({});
-  const [mode, setMode] = useState<TradeMode>('Backtest Replay');
   const [date, setDate] = useState<string>(getTodayIsoDate);
   const [refHighStr, setRefHighStr] = useState<string>('28204.92');
   const [refLowStr, setRefLowStr] = useState<string>('28133.79');
@@ -169,7 +166,6 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
   useEffect(() => {
     if (editingTrade) {
       setFirstExits(editingTrade.firstExits || {});
-      setMode(editingTrade.mode);
       setDate(editingTrade.date);
       setRefHighStr(String(editingTrade.refHigh));
       setRefLowStr(String(editingTrade.refLow));
@@ -389,7 +385,7 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
       settingsInferred: editingTrade?.settingsInferred ?? false,
       id: editingTrade ? editingTrade.id : `trade-${Date.now()}`,
       date,
-      mode,
+      mode: 'Backtest Replay',
       refHigh,
       refLow,
       waitHigh,
@@ -433,8 +429,11 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
       {editingTrade?.settingsSnapshot && (
         <p className="text-xs text-sky-200">Using this trade’s saved settings: {derived.slPts} point stop, {derived.extTargetR}R extended target, ${derived.riskDollars.toFixed(2)} risk. Global setting changes apply to new entries.</p>
       )}
-      {/* 1. Live Session Status Strip */}
-      <LiveSessionStrip />
+      <p className="rounded-xl bg-sky-500/10 p-3 text-xs text-sky-200">
+        Replay NAS100 M5 on your chart, select the historical New York session date,
+        then record the 09:55 candle and the breakout outcome. This journal calculates
+        levels and results; it does not replay candles or place trades.
+      </p>
 
       {/* Editing Banner if active */}
       {editingTrade && (
@@ -453,37 +452,9 @@ export const LogTradeTab: React.FC<LogTradeTabProps> = ({
         </div>
       )}
 
-      {/* 2. Mode & Date Header */}
+      {/* 2. Historical Session Date */}
       <div className="bg-[#111827] border border-[#334155] rounded-2xl p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* Mode Segmented Toggle */}
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Session Mode
-            </label>
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#0B1120] border border-[#334155] rounded-xl">
-              {(['Backtest Replay', 'Live / Prop'] as TradeMode[]).map((m) => {
-                const active = mode === m;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMode(m)}
-                    className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? m === 'Live / Prop'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-sky-600 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 gap-3">
           {/* Date Picker + Weekday Display */}
           <div>
             <div className="flex items-center justify-between mb-1.5">

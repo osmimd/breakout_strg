@@ -151,9 +151,6 @@ export interface VariantDefinition {
   subtitle: string;
   description: string;
   color: string;
-  benchmark3YrR: string;
-  benchmark3YrPF: string;
-  benchmark3YrWR: string;
 }
 
 export interface VariantStats {

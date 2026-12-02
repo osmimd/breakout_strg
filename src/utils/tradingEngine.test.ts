@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   snapshotTrades,
+  selectBacktestTrades,
   buildWeekdayPerformance,
   calculateVariantStats,
   calculateZoneLevels,
@@ -188,4 +189,14 @@ test('unresolved results do not enter statistics; EOD and skip filters still wor
   assert.equal(gradeTradeVariants(eod, d).baseline, 12 / 60 - 0.025);
   assert.equal(gradeTradeVariants(eod, d).upgradeB, null);
   assert.equal(gradeTradeVariants({ ...eod, setupType: 'No_Trade' }, d).baseline, null);
+});
+
+test('research results exclude legacy live entries and samples without mutating backups', () => {
+  const manual = { ...PRELOADED_SAMPLE_TRADES[0], id: 'manual', isSample: false };
+  const live = { ...manual, id: 'live', mode: 'Live / Prop' as const };
+  const stored = [PRELOADED_SAMPLE_TRADES[0], manual, live];
+  const restored = JSON.parse(JSON.stringify(stored));
+  assert.deepEqual(selectBacktestTrades(restored), [manual]);
+  assert.equal(restored.length, 3);
+  assert.deepEqual(selectBacktestTrades([]), []);
 });
